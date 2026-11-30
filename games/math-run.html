@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}</script>
 <meta charset="UTF-8">
 <script src="https://calebhomwe.github.io/arcade/assets/arcade-sdk.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -93,7 +93,6 @@ body{background:radial-gradient(1000px 700px at 50% -10%,#0e7490,#0f0f23 55%,#07
 <div class="ov hidden" id="pause"><h1>⏸ Paused</h1><button class="btn" id="resumeBtn">▶ Resume</button></div>
 <script src="kit/playkit.js"></script>
 <script>
-function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
 
 
 const DIFF={easy:{add:[1,9],sub:[2,9],mul:[2,5],div:[2,5],sp:.26},medium:{add:[4,20],sub:[4,20],mul:[3,9],div:[3,9],sp:.34},hard:{add:[10,50],sub:[10,50],mul:[6,12],div:[6,12],sp:.44},insane:{add:[25,120],sub:[25,120],mul:[9,19],div:[9,15],sp:.5},max:{add:[50,400],sub:[50,400],mul:[12,25],div:[12,19],sp:.62}};
