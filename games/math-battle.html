@@ -154,6 +154,8 @@ h1.title{font-size:clamp(18px,5vw,24px);font-weight:900;letter-spacing:-.5px;tex
 <div class="ov hidden" id="pause"><h1>⏸ Paused</h1><button class="btn" id="resumeBtn">▶ Resume</button></div>
 <script src="kit/playkit.js"></script>
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 
 const DIFF={easy:{add:[1,9],sub:[2,9],mul:[2,5],div:[2,5],gap:9},medium:{add:[4,20],sub:[4,20],mul:[3,9],div:[3,9],gap:7},hard:{add:[10,50],sub:[10,50],mul:[6,12],div:[6,12],gap:6},insane:{add:[25,120],sub:[25,120],mul:[9,19],div:[9,15],gap:4.5},max:{add:[50,400],sub:[50,400],mul:[12,25],div:[12,19],gap:3.5}};
 const SDK=window.ArcadeSDK||null,RM=!!(window.PlayKit&&PlayKit.rm);
@@ -228,7 +230,7 @@ let M={name:'Slime',hp:20,maxHP:20,atk:4,boss:false};
 
 let AC,muted=false;
 try{muted=localStorage.getItem('mathBattleMuted')==='1';}catch(e){}
-function initAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}}
+function initAudio(){if(!AC){try{AC=safeAC();}catch(e){}}}
 function tone(f,d,type,v){if(!AC||muted)return;const t0=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(v||.15,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d);}
 const SFXP={};['tap','pop','coin','hit','boom','jump','whoosh','win','lose','buzz','levelup','tick'].forEach(function(n){try{var a=new Audio('assets/sfx/'+n+'.wav');a.preload='auto';a.volume=0.5;a.addEventListener('error',function(){delete SFXP[n];});SFXP[n]=a}catch(e){}});
 const TONEF={tap:440,pop:660,coin:880,hit:220,boom:110,jump:520,whoosh:300,win:700,lose:180,buzz:140,levelup:760,tick:980};

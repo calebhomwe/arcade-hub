@@ -67,6 +67,8 @@ canvas{display:block;max-width:100vw;max-height:100dvh;border-radius:14px;box-sh
 </div>
 <script src="kit/progkit.js"></script>
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=420,H=700,BH=32,BASEY=H-110;
@@ -86,7 +88,7 @@ let ghost=null,ghostLen=0;
 const ghCol=[];for(let k=0;k<360;k++){ghCol[k]='hsla('+k+',70%,80%,.28)';}
 let muted=localStorage.getItem('towerMuted')==='1';
 let AC;
-function initAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}}
+function initAudio(){if(!AC){try{AC=safeAC();}catch(e){}}if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}}
 function tone(f,d,type,v,when){if(!AC||muted)return;const t0=AC.currentTime+(when||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(v||.16,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d);}
 const SFXP={};['tap','pop','coin','hit','boom','jump','whoosh','win','lose','buzz','levelup','tick'].forEach(function(n){try{var a=new Audio('assets/sfx/'+n+'.wav');a.preload='auto';a.volume=0.5;SFXP[n]=a}catch(e){}});
 function sfx(n){if(muted)return;var a=SFXP[n];if(!a)return;try{a.currentTime=0;var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}

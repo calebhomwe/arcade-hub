@@ -222,6 +222,8 @@
 </div>
 
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 (function(){
   var JKEY='isleOfBells_v1';
   function jId(id){return document.getElementById(id);}
@@ -535,7 +537,7 @@ function applyOffline(){
 /* ============================== AUDIO ============================== */
 var AC=null,noiseBuf=null;
 function ac(){
-  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(!AC){ try{ AC=safeAC(); }catch(e){ return null; } }
   if(AC.state==="suspended"&&AC.resume) AC.resume();
   if(!noiseBuf&&AC){
     try{

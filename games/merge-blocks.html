@@ -76,6 +76,8 @@ h1{font-size:26px;font-weight:900;letter-spacing:-1px}
 </div>
 <script src="kit/progkit.js"></script>
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 
 const N=6;
 const SDK=window.ArcadeSDK||null;
@@ -144,7 +146,7 @@ document.getElementById('muteBtn').addEventListener('pointerdown',e=>{e.stopProp
 refreshMute();
 const colors={1:'#e2e8f0',2:'#fde68a',3:'#fb923c',4:'#f87171',5:'#f472b6',6:'#a78bfa',7:'#818cf8',8:'#38bdf8',9:'#34d399',10:'#4ade80',11:'#facc15'};
 let AC;
-function initAudio(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();}}
+function initAudio(){if(!AC){AC=safeAC();}}
 function tone(f,d,type,v){if(!AC||muted)return;const t0=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(v||.16,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d);}
 const SFXP={};['tap','pop','coin','hit','boom','jump','whoosh','win','lose','buzz','levelup','tick'].forEach(function(n){try{var a=new Audio('assets/sfx/'+n+'.wav');a.preload='auto';a.volume=0.5;SFXP[n]=a}catch(e){}});
 function sfx(n){if(muted)return;var a=SFXP[n];if(!a)return;try{a.currentTime=0;var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}

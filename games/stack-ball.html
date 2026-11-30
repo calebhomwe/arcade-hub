@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <script src="https://calebhomwe.github.io/arcade/assets/arcade-sdk.js"></script>
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/jsm/"}}</script>
+<script type="importmap">
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/jsm/"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2b5384">
 <title>Stack Ball</title>
@@ -97,7 +99,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 80));
 let audioCtx = null, muted = false;
 try { muted = localStorage.getItem(KEY + '-mute') === '1'; } catch (e) {}
 function ensureAudio() {
-  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (!audioCtx) { try { audioCtx = safeAC(); } catch (e) {} }
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
 }
 const buzz = ms => GK.haptic(ms);

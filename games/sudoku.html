@@ -119,6 +119,8 @@ h1{font-size:18px}
 <div class="codes hidden" id="codesOn">CODES ON</div>
 <script src="kit/progkit.js"></script>
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 
 const BASE=[
 [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
@@ -146,7 +148,7 @@ let lifeSecs=0,puristRuns=0;
 function lifeFmt(){const h=(lifeSecs/3600)|0,m=((lifeSecs%3600)/60)|0;return h?h+'h '+m+'m':m+'m';}
 let muted=localStorage.getItem('sudokuMuted')==='1';
 let AC;
-function initAudio(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();}}
+function initAudio(){if(!AC){AC=safeAC();}}
 function tone(f,d,type,v){if(!AC||muted)return;try{const t0=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(v||.15,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d);}catch(e){}}
 const SFXP={};['tap','pop','coin','hit','boom','jump','whoosh','win','lose','buzz','levelup','tick'].forEach(function(n){try{var a=new Audio('assets/sfx/'+n+'.wav');a.preload='auto';a.volume=0.5;SFXP[n]=a}catch(e){}});
 function sfx(n){if(muted)return;var a=SFXP[n];if(!a)return;try{a.currentTime=0;var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}

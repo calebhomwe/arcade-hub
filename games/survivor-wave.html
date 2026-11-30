@@ -352,6 +352,8 @@ background-repeat:no-repeat}
 <div id="achToast"></div>
 
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 'use strict';/*BAL-PATCH-R2*/
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 let W,H,DPR;var lowFxNow=false;
@@ -2307,7 +2309,7 @@ document.getElementById('chestBtn').onclick=()=>{
 
 /* ============================== AUDIO ============================== */
 let audioCtx,muted=localStorage.getItem('survivorMute')==='1';
-function resumeAudio(){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
+function resumeAudio(){try{audioCtx=audioCtx||safeAC();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
 const SFXP={};
 ['tap','pop','coin','hit','boom','jump','whoosh','win','lose','buzz','levelup','tick'].forEach(function(n){try{var a=new Audio('assets/sfx/'+n+'.wav');a.preload='auto';a.volume=0.5;SFXP[n]=a}catch(e){}});
 const SFX2P={};

@@ -1096,6 +1096,8 @@ body.cb-board {
 <a class="back" href="../index.html">← Back to Arcade Hub</a>
 
 <script>
+function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}
+
 
 // ==================== POLYFILL ====================
 
@@ -1121,7 +1123,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 // ==================== SOUND ENGINE ====================
 
 let audioCtx = null;
-function ensureAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
+function ensureAudio() { if (!audioCtx) audioCtx = safeAC(); return audioCtx; }
 let muted = localStorage.getItem('gamesMuted') === '1';
 let _sfxMasterGain = null;
 
