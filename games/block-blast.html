@@ -640,7 +640,7 @@ function updateHud() {
 
 /* ------------------------------------------------------------ run control */
 function newRun(m, d, opts) {
-  opts = opts || {}; mode = m; def = d || null; tinyBlocks = false; over = false; playing = true; clearHint(); kb = null;
+  bankRun(); opts = opts || {}; mode = m; def = d || null; tinyBlocks = false; over = false; playing = true; clearHint(); kb = null;
   if (mode === 'daily') RNG.s = PZ.daily.seed('bb', todayKey()); else if (mode === 'adventure') RNG.s = def.seed * 7 + 13; else RNG.s = (Math.random() * 4294967295) | 0;
   grid = new Array(N * N).fill(0); gems = new Array(N * N).fill(0); score = 0; shown = 0; combo = 0; miss = 0; linesDone = 0; gemsGot = 0; placed = 0; bombsUsed = 0; blast = 0; runMaxCombo = 0; runLines = 0; runMulti = 0; history = []; undoLeft = 3; swapLeft = 2; fxClear = []; fxPlace = []; preview = null;
   movesLeft = 99;
@@ -653,12 +653,26 @@ function newRun(m, d, opts) {
   layout(); updateHud(); scene('play', { score: 0, level: mode === 'adventure' ? def.i + 1 : undefined });
   if (opts.tutorial) startTut(); else if (!tutSeen) startTut(true);
 }
+/* The result screen can offer "Undo move", which revives the run. So what a run earns (best score, daily bonus, XP) is
+   only banked once the result is final: the player leaves it, or the page is hidden. Banking at game over let a player keep
+   a Best they then took back, and collect the XP again for every ending they undid. */
+let pendingBank = null;
+function bankRun() { const f = pendingBank; pendingBank = null; if (f) f(); }
+function holdOrBank(fn, canUndo) { bankRun(); if (canUndo) pendingBank = fn; else fn(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) bankRun(); });
+addEventListener('pagehide', bankRun);
 function endRun() {
   if (over) return; over = true; playing = false; hintMove = null;
   const key = bestKeyFor(), prev = LS.get(key, 0) | 0, isBest = !cheated() && score > prev && prev > 0, first = !cheated() && prev === 0 && score > 0;
-  if (!cheated()) { if (score > prev) LS.set(key, score); LS.set('blockblast_clears', lifeClears); }
   const xp = Math.min(90, Math.floor(score / 22) + runLines * 2 + (isBest ? 15 : 0)), before = prof.info();
-  if (mode === 'daily' && !cheated()) { const dk = LS.get('blockblast_dayplayed', ''); if (dk !== todayKey()) { LS.set('blockblast_dayplayed', todayKey()); prof.addXp(25, 'daily blocks', true); } }
+  const finalScore = score, clears = lifeClears, daily = mode === 'daily', day = todayKey();
+  holdOrBank(() => {
+    if (cheated()) return;
+    if (finalScore > (LS.get(key, 0) | 0)) LS.set(key, finalScore);
+    LS.set('blockblast_clears', clears);
+    if (daily && LS.get('blockblast_dayplayed', '') !== day) { LS.set('blockblast_dayplayed', day); prof.addXp(25, 'daily blocks', true); }
+    if (xp) prof.addXp(xp, 'a great game', true);
+  }, history.length && undoLeft > 0);
   PZ.snd.play(isBest || first ? 'win' : 'lose'); if (isBest) PZ.fx.confetti(60);
   scene('over', { score });
   const best = Math.max(prev, cheated() ? 0 : score);
@@ -668,7 +682,7 @@ function endRun() {
       buttons: [{ id: 'menu', label: 'Menu' }].concat(history.length && undoLeft > 0 ? [{ id: 'undo', label: 'Undo move' }] : []).concat([{ id: 'again', label: 'Play again', primary: true }]) }, a => {
       if (a === 'again') newRun(mode); else if (a === 'undo') { undo(); show(null); } else toTitle();
     });
-    if (xp && !cheated()) { prof.addXp(xp, 'a great game', true); if (prof.info().level > before.level) $('result').querySelector('.xp').textContent += '  ·  LEVEL UP!'; }
+    if (xp && !cheated() && !pendingBank && prof.info().level > before.level) $('result').querySelector('.xp').textContent += '  ·  LEVEL UP!';
   }, 700);
 }
 function winLevel() {
@@ -687,7 +701,7 @@ function winLevel() {
 function failLevel(why) {
   if (over) return; over = true; playing = false; PZ.snd.play('lose'); scene('over', { score, level: def.i + 1, stars: 0 });
   const cur = def.type === 'lines' ? linesDone : def.type === 'gems' ? gemsGot : score;
-  if (!cheated()) prof.addXp(8, 'good try', true);
+  holdOrBank(() => { if (!cheated()) prof.addXp(8, 'good try', true); }, history.length && undoLeft > 0);
   PZ.ui.result($('result'), { title: 'So close!', big: Math.min(cur, def.goal) + '<span style="font-size:24px"> / ' + def.goal + ' ' + (def.type === 'lines' ? 'lines' : def.type === 'gems' ? 'gems' : 'points') + '</span>',
     sub: why + '. Tip: ' + (def.type === 'gems' ? 'gems sit inside blocks. Clear the line that holds one.' : def.type === 'lines' ? 'line up two or more rows before you finish them.' : 'clear two lines at once for big points.'),
     buttons: [{ id: 'menu', label: 'Levels' }].concat(history.length && undoLeft > 0 ? [{ id: 'undo', label: 'Undo move' }] : []).concat([{ id: 'again', label: 'Try again', primary: true }]) }, a => {
@@ -696,7 +710,7 @@ function failLevel(why) {
 }
 function undo() {
   if (!history.length || undoLeft <= 0 || (over && !$('result').classList.contains('on'))) return;
-  const s = history.pop(); undoLeft--; restore(s); over = false; playing = true; fxClear = []; fxPlace = []; hintMove = null; PZ.snd.play('tap');
+  pendingBank = null; const s = history.pop(); undoLeft--; restore(s); over = false; playing = true; fxClear = []; fxPlace = []; hintMove = null; PZ.snd.play('tap');
   shown = score; updateHud(); renderTray(); kick(); scene('play', { score });
 }
 $('btnUndo').addEventListener('click', () => { if (!playing && !over) return; undo(); });
@@ -726,7 +740,7 @@ function buildLogo() {
   const w = ['BLOCK', 'BLAST'], el = $('logo'); el.innerHTML = '';
   w.forEach((word, wi) => { const row = document.createElement('div'); row.className = 'row'; [...word].forEach((ch, k) => { const i = document.createElement('i'); i.textContent = ch; const col = THEMES[0].blocks[(wi * 5 + k * 3 + 1) % 8]; i.style.setProperty('--c', col); i.style.setProperty('--d', shade(col, -0.45)); i.style.animationDelay = (-(wi * 5 + k) * 0.22) + 's'; row.appendChild(i); }); el.appendChild(row); });
 }
-function toTitle() { playing = false; over = false; scene('title'); refreshTitle(); show('title'); try { $('mCls').focus({ preventScroll: true }); } catch (e) {} }
+function toTitle() { bankRun(); playing = false; over = false; scene('title'); refreshTitle(); show('title'); try { $('mCls').focus({ preventScroll: true }); } catch (e) {} }
 function refreshTitle() {
   $('sAdv').textContent = totalStars() ? 'Level ' + Math.min(BB.LEVELS, firstOpenLevel() + 1) + ' · ' + totalStars() + '/' + BB.LEVELS * 3 + ' stars' : '24 levels · win stars';
   const b = LS.get('blockblast_best', 0) | 0; $('sCls').textContent = b ? 'Best ' + b + ' · play as long as you can' : 'Play as long as you can';
@@ -734,7 +748,7 @@ function refreshTitle() {
   const tc = $('titleChip'); if (!tc.firstChild) { prof.chip(tc); const h = document.createElement('button'); h.className = 'sbtn'; h.textContent = 'How to play'; h.addEventListener('click', () => { PZ.snd.play('tap'); newRun('classic', null, { tutorial: true }); }); tc.appendChild(h); }
 }
 function firstOpenLevel() { for (let i = 0; i < BB.LEVELS; i++) if (!adv.stars[i]) return i; return BB.LEVELS - 1; }
-function openLevels(w) { scene('title'); if (w == null) w = BB.levelDef(firstOpenLevel()).w; show('levels'); renderLevels(w); }
+function openLevels(w) { bankRun(); scene('title'); if (w == null) w = BB.levelDef(firstOpenLevel()).w; show('levels'); renderLevels(w); }
 function renderLevels(w) {
   PZ.ui.worldMap({ el: $('wmap'), packs: BB.WORLDS, per: BB.PER_WORLD, cols: 4, stars: adv.stars, open: worldOpen, playable: unlockedLevel, cur: firstOpenLevel(), onPick: preLevel, onLocked: k => PZ.toast('<i>🔒</i><span>Earn <b>' + ((k === 1 ? 10 : 28) - totalStars()) + ' more stars</b> to open ' + PZ.esc(BB.WORLDS[k].name) + '</span>') }, w);
   $('starTotal').textContent = totalStars() + ' / ' + BB.LEVELS * 3 + ' stars';
