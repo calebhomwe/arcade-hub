@@ -16,6 +16,9 @@ body{background:radial-gradient(900px 600px at 50% -20%,#7c3aed,#0f0f23 60%,#070
 .wrap{position:relative}
 canvas{display:block;max-width:100vw;max-height:100dvh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(7,7,15,.74);backdrop-filter:blur(4px);border-radius:14px;z-index:6;text-align:center}
+.ov{overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start}
+.ov::before{content:"";flex:0 0 0;margin:auto 0 -14px}
+.ov::after{content:"";flex:0 0 0;margin:-14px 0 auto}
 .ov h1{font-size:44px;font-weight:900;color:#fff;letter-spacing:-1px}
 .ov h1 span{color:#a78bfa}
 .ov .sub{color:#cbd5e1;font-size:15px;line-height:1.5;padding:0 26px}
