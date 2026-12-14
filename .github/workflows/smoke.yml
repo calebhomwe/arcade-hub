@@ -7,9 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.58.2 cannot install Chromium on.
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +25,7 @@ jobs:
   # Controls / How to play / Tips / Skills / also-like sections, the unknown-id page falls back, and
   # nothing overflows at phone width. tools/zone-check.mjs serves the repo itself and exits 1 on any failure.
   zone-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
