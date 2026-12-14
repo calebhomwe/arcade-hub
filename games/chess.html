@@ -3862,8 +3862,13 @@ function updateUI() {
     ml.innerHTML = rows || '<div class="ml-empty">No moves yet — White to play.</div>';
     mlCache.n = plies.length;
     const cur = ml.querySelector('.ml-cur');
-    if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) { ml.scrollTop = ml.scrollHeight; } }
-    else ml.scrollTop = ml.scrollHeight;
+    // Scroll only the list itself. scrollIntoView() also scrolls the PAGE, and on a phone the list sits
+    // below the board, so every move dragged the page down and hid the opponent's back rank.
+    if (cur) {
+      const cr = cur.getBoundingClientRect(), lr = ml.getBoundingClientRect();
+      if (cr.bottom > lr.bottom) ml.scrollTop += cr.bottom - lr.bottom;
+      else if (cr.top < lr.top) ml.scrollTop -= lr.top - cr.top;
+    } else ml.scrollTop = ml.scrollHeight;
   }
   syncMoveNav();
   updateSetupHint();
@@ -4196,13 +4201,20 @@ function undo() {
   closeReview();
   endPreview();
   clearPremoveTimer();
-  // snapshot before popping: the history array is mutated in place by pop()
-  redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
-  if (redoStack.length > 30) redoStack.shift();
-  game = game.moveHistory.pop();
+  const popPly = () => {
+    // snapshot before popping: the history array is mutated in place by pop()
+    redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
+    if (redoStack.length > 30) redoStack.shift();
+    game = game.moveHistory.pop();
+    comboCount = Math.max(0, comboCount - 1);
+  };
+  popPly();
+  // Against the bot, Undo means "take back MY last move". If the single pop above only removed the
+  // bot's reply, it is the bot's turn again and it would just replay that reply, so Undo would look
+  // dead and a blunder could never be retracted. Take my own move back too.
+  if (botEnabled && !game.gameOver && game.turn === botColor && game.moveHistory.length > 0) popPly();
   selectedSquare = -1; legalMoves = []; castleSelect = false; hintArrow = null;
   pendingPromo = null; hidePromoUI();
-  comboCount = Math.max(0, comboCount - 1);
   if (clockEnabled) clockStart();
   if (window.ChessMemes) window.ChessMemes.fire('undo');
   syncResultDialog();
@@ -8627,7 +8639,7 @@ if (botEnabled && !game.gameOver && game.turn === botColor && bootScreen && boot
   ChessMods.on('move', d => {
     if (!coachStep || !d || d.mover !== 0) return;
     coachStep = 0; tutSeen = true; try { localStorage.setItem('chessArcadeTut', '1'); } catch (e) {}
-    setTimeout(() => { if (tipEl) tipEl.textContent = (botEnabled ? 'The bot answers with Black. ' : '') + 'Checkmate the black king to win. 💡 Hint arrows a good move; ↩ Undo takes one back.'; }, 50);
+    setTimeout(() => { if (tipEl) tipEl.textContent = (botEnabled ? 'The bot answers with Black. ' : '') + 'Checkmate the black king to win. 💡 Hint arrows a good move; ↩ Undo takes your last move back.'; }, 50);
   });
   const rulesGo = document.getElementById('btnRulesGo');
   if (rulesGo) rulesGo.addEventListener('click', () => { toggleHelp(false); });
