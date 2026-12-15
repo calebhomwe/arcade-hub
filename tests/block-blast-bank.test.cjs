@@ -108,6 +108,19 @@ const check = (ok, what, extra) => { console.log((ok ? 'PASS ' : 'FAIL ') + what
   const hidden = await snap();
   check(hidden.best === Math.max(left.best, held3.score) && hidden.payouts === 3, 'hiding the page banks the held ending', { left, held3, hidden });
 
+  // 6. hiding the page made that ending final, so coming back must not let Undo revive it: that would keep the
+  //    Best and XP already paid out, and ending the run again would pay them a second time
+  check(!(await page.getByText('Undo move').count()), 'hiding the page takes the Undo button away', hidden);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  if (await page.getByText('Undo move').count()) await tap('Undo move');                    // what a returning player would press
+  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true })));      // and the Undo shortcut
+  const back = await snap();
+  check(back.over === true && back.playing === false, 'after coming back, Undo cannot revive the banked run', back);
+  check(back.best === hidden.best && back.payouts === hidden.payouts, 'trying to undo changes nothing that was paid out', { hidden, back });
+  await tap('Play again');
+  const again = await snap();
+  check(again.payouts === hidden.payouts, 'leaving the final result pays nothing a second time', { hidden, again });
+
   check(errors.length === 0, 'no page errors', errors);
   await browser.close(); server.close();
   console.log(failed ? `\n${failed} FAILED` : '\nall passed');

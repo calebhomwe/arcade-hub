@@ -659,8 +659,11 @@ function newRun(m, d, opts) {
 let pendingBank = null;
 function bankRun() { const f = pendingBank; pendingBank = null; if (f) f(); }
 function holdOrBank(fn, canUndo) { bankRun(); if (canUndo) pendingBank = fn; else fn(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) bankRun(); });
-addEventListener('pagehide', bankRun);
+/* Hiding the page makes the result final: bank it, and take Undo away. Otherwise coming back and pressing "Undo move"
+   would revive a run whose Best and XP were already paid out, and ending it again would pay them a second time. */
+function finalizeRun() { if (!pendingBank) return; bankRun(); undoLeft = 0; const u = $('result').querySelector('[data-a="undo"]'); if (u) u.remove(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) finalizeRun(); });
+addEventListener('pagehide', finalizeRun);
 function endRun() {
   if (over) return; over = true; playing = false; hintMove = null;
   const key = bestKeyFor(), prev = LS.get(key, 0) | 0, isBest = !cheated() && score > prev && prev > 0, first = !cheated() && prev === 0 && score > 0;

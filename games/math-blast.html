@@ -489,7 +489,12 @@ document.getElementById('muteBtn').addEventListener('pointerdown',e=>{e.stopProp
 document.getElementById('muteBtn').textContent=muted?'🔇':'🔊';
 document.getElementById('playBtn').addEventListener('pointerdown',e=>{e.stopPropagation();initAudio();startGame();});
 document.getElementById('againBtn').addEventListener('pointerdown',e=>{e.stopPropagation();startGame();});
-document.getElementById('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();toTitle();});
+{const menuGo=()=>{toTitle();};const mb=document.getElementById('menuBtn');
+mb.addEventListener('pointerdown',e=>{e.stopPropagation();menuGo();});
+/* keyboard / screen-reader activation fires click with detail 0 (mouse+touch already handled on pointerdown) */
+mb.addEventListener('click',e=>{if(e.detail===0)menuGo();});
+/* keep Enter/Space on the focused Menu button away from the global start / revive shortcut */
+mb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')e.stopPropagation();});}
 const opsBox=document.getElementById('ops');
 ['+','-','×','÷'].forEach(o=>{const b=document.createElement('button');b.className='op on';b.textContent=o;b.addEventListener('pointerdown',e=>{e.stopPropagation();selected[o]=!selected[o];b.classList.toggle('on',selected[o]);if(!Object.keys(selected).some(k=>selected[k])){selected[o]=true;b.classList.add('on');}});opsBox.appendChild(b);});
 const diffBox=document.getElementById('diff');

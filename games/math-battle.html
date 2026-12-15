@@ -494,7 +494,12 @@ document.getElementById('playBtn').addEventListener('pointerdown',e=>{e.stopProp
 EL.reviveBtn.addEventListener('pointerdown',e=>{e.stopPropagation();initAudio();revive();});
 document.getElementById('restartBtn').addEventListener('pointerdown',e=>{e.stopPropagation();initAudio();resetRun();});
 // Menu after a defeat: reload the last save (the same state a page reload gives) and show the title
-document.getElementById('menuBtn').addEventListener('pointerdown',e=>{e.stopPropagation();load();renderAll();toTitle();});
+{const menuGo=()=>{load();renderAll();toTitle();};const mb=document.getElementById('menuBtn');
+mb.addEventListener('pointerdown',e=>{e.stopPropagation();menuGo();});
+/* keyboard / screen-reader activation fires click with detail 0 (mouse+touch already handled on pointerdown) */
+mb.addEventListener('click',e=>{if(e.detail===0)menuGo();});
+/* keep Enter/Space on the focused Menu button away from the global start / revive shortcut */
+mb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')e.stopPropagation();});}
 document.getElementById('shopBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(state!=='play')return;state='shop';renderShop();EL.shop.classList.remove('hidden');});
 document.getElementById('shopClose').addEventListener('pointerdown',e=>{e.stopPropagation();if(state!=='shop')return;state='play';EL.shop.classList.add('hidden');});
 document.getElementById('trophyBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(state!=='play'&&state!=='shop')return;prevState=state;state='menu';renderTrophies();document.getElementById('trophy').classList.remove('hidden');sfx('tap');});

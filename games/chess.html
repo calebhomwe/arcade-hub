@@ -4201,18 +4201,25 @@ function undo() {
   closeReview();
   endPreview();
   clearPremoveTimer();
-  const popPly = () => {
+  const popPly = save => {
     // snapshot before popping: the history array is mutated in place by pop()
-    redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
-    if (redoStack.length > 30) redoStack.shift();
-    game = game.moveHistory.pop();
+    if (save) {
+      redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
+      if (redoStack.length > 30) redoStack.shift();
+    }
+    // The popped position is a stored history entry, and a snapshot already saved for Redo points at that same
+    // object. Make the live game a copy, so popping further back never edits the history Redo will bring back.
+    const prev = game.moveHistory.pop();
+    game = Object.assign({}, prev, { moveHistory: prev.moveHistory.slice() });
     comboCount = Math.max(0, comboCount - 1);
   };
-  popPly();
+  popPly(true);
   // Against the bot, Undo means "take back MY last move". If the single pop above only removed the
   // bot's reply, it is the bot's turn again and it would just replay that reply, so Undo would look
-  // dead and a blunder could never be retracted. Take my own move back too.
-  if (botEnabled && !game.gameOver && game.turn === botColor && game.moveHistory.length > 0) popPly();
+  // dead and a blunder could never be retracted. Take my own move back too. The pair is one takeback, so it
+  // is ONE Redo entry (the position before the pair): Redo then brings back my move and the bot's reply exactly,
+  // instead of restoring only my move and having the bot move again, which would wipe the rest of Redo.
+  if (botEnabled && !game.gameOver && game.turn === botColor && game.moveHistory.length > 0) popPly(false);
   selectedSquare = -1; legalMoves = []; castleSelect = false; hintArrow = null;
   pendingPromo = null; hidePromoUI();
   if (clockEnabled) clockStart();
@@ -6063,6 +6070,33 @@ window.__chessTest = function (caseId) {
       clockEnabled = false; clockStop(); CLOCK_START = 180;
       document.body.classList.remove('cc-clocks');
       fresh();
+    },
+    botundo: function () {
+      // Against the bot, Undo takes back my move AND its reply as ONE step, so Redo must bring both back exactly,
+      // without the bot moving again (which would wipe the rest of Redo). Moves are played by hand: no bot timers.
+      fresh();
+      play(['e2e4', 'e7e5']);
+      botEnabled = true; botColor = CL.BLACK; botThinking = false; clearBotTimers();
+      const before = sig(), plies = collectPlies().length;
+      undo();
+      add('undo against the bot takes back my move and its reply', collectPlies().length === 0 && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      add('the paired takeback is a single redo step', redoStack.length === 1, redoStack.length + ' states');
+      redo();
+      add('redo brings back both plies exactly', sig() === before && collectPlies().length === plies && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      add('redo does not make the bot move again', botTimer === null && botThinkTimeout === null && !botThinking, 'bot idle');
+      // a longer game: two undos, two redos, then undo again. The history must still be whole.
+      botEnabled = false; play(['g1f3', 'b8c6']); botEnabled = true; clearBotTimers();
+      const four = sig();
+      undo(); undo();
+      add('two undos take back the whole game', collectPlies().length === 0, collectPlies().length + ' plies');
+      add('each takeback is one redo step', redoStack.length === 2, redoStack.length + ' states');
+      redo(); redo();
+      add('two redos bring the whole game back', sig() === four && collectPlies().length === 4, collectPlies().length + ' plies');
+      undo();
+      add('undo still works after redo (history intact)', collectPlies().length === 2 && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      redo();
+      add('and redo again restores the same position', sig() === four, collectPlies().length + ' plies');
+      botEnabled = false; fresh();
     },
     premove: function () {
       fresh();
