@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}</script>
 <meta charset="UTF-8">
 <script src="../assets/offline-sdk/arcade-sdk.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -222,6 +222,7 @@
 </div>
 
 <script>
+
 (function(){
   var JKEY='isleOfBells_v1';
   function jId(id){return document.getElementById(id);}
@@ -535,7 +536,7 @@ function applyOffline(){
 /* ============================== AUDIO ============================== */
 var AC=null,noiseBuf=null;
 function ac(){
-  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(!AC){ try{ AC=safeAC(); }catch(e){ return null; } }
   if(AC.state==="suspended"&&AC.resume) AC.resume();
   if(!noiseBuf&&AC){
     try{

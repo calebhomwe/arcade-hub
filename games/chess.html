@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}</script>
 <meta charset="UTF-8">
 <script src="../assets/offline-sdk/arcade-sdk.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -1097,6 +1097,7 @@ body.cb-board {
 
 <script>
 
+
 // ==================== POLYFILL ====================
 
 if (!CanvasRenderingContext2D.prototype.roundRect) {
@@ -1121,7 +1122,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 // ==================== SOUND ENGINE ====================
 
 let audioCtx = null;
-function ensureAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
+function ensureAudio() { if (!audioCtx) audioCtx = safeAC(); return audioCtx; }
 let muted = localStorage.getItem('gamesMuted') === '1';
 let _sfxMasterGain = null;
 
