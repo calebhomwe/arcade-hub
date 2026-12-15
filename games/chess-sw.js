@@ -28,7 +28,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(n => n !== CACHE).map(n => caches.delete(n)));
+    // Every Pages site for this account shares one origin and one Cache Storage, so only
+    // evict older Chess caches; other games' offline downloads must survive.
+    await Promise.all(names.filter(n => n.startsWith('chess-') && n !== CACHE).map(n => caches.delete(n)));
     await self.clients.claim();
   })());
 });

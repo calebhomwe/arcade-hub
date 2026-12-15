@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SPEC=json.loads((ROOT/'offline-games.json').read_text())
 SKIP={'node_modules','.git','qa','docs','tools','tests','shots','screenshots','verify','proof','audit','_loop','__pycache__'}
 EXT={'.html','.js','.mjs','.css','.json','.png','.jpg','.jpeg','.webp','.svg','.woff','.woff2','.ttf','.mp3','.ogg','.wav','.glb','.gltf','.bin','.wasm','.pck','.data','.mp4'}
-TEXT={'.html','.js','.mjs','.css','.json','.gltf'}
+TEXT={'.html','.js','.mjs','.css','.json','.gltf','.webmanifest'}
 def physical(url):
     parsed=urlsplit(url)
     if parsed.scheme or parsed.netloc: raise ValueError('External runtime URL: '+url)
@@ -58,7 +58,7 @@ def dependencies(entry, whole_folder=True):
         critical+=re.findall(r'<link\b(?=[^>]*rel=["\x27]stylesheet["\x27])[^>]*href=["\x27]([^"\x27]+)',text,re.I)
         critical+=re.findall(r'(?:\bfrom\s*|\bimport\s*\()["\x27]([^"\x27]+)',text)
         refs=[(v,True) for v in critical]
-        refs += [(m[1],False) for m in re.finditer(r'''["\x27]([^"\x27\n<>]{1,240}\.(?:js|mjs|css|json|png|jpe?g|webp|svg|glb|gltf|bin|wasm|pck|mp3|wav|ogg|woff2?|ttf)(?:\?[^"\x27\s]*)?)["\x27]''',text,re.I)]
+        refs += [(m[1],False) for m in re.finditer(r'''["\x27]([^"\x27\n<>]{1,240}\.(?:js|mjs|css|json|webmanifest|png|jpe?g|webp|svg|glb|gltf|bin|wasm|pck|mp3|wav|ogg|woff2?|ttf)(?:\?[^"\x27\s]*)?)["\x27]''',text,re.I)]
         # JS image URL strings often resolve against the document rather than script.
         for value,required in refs:
             if value.startswith(('data:','blob:','#')) or any(c in value for c in ['+','{','}']):continue
