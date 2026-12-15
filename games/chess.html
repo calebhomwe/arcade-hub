@@ -2,6 +2,7 @@
 <html lang="en">
 <head><script>function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}</script>
 <meta charset="UTF-8">
+<script>/* storage can be blocked (Safari private / cookies off): fall back to an in-memory store so the game still runs */try{localStorage.getItem('_')}catch(e){try{(function(){var m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}})})()}catch(e2){}}</script>
 <script src="https://calebhomwe.github.io/arcade/assets/arcade-sdk.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#302E2B">
@@ -2756,7 +2757,7 @@ let teachMode = false;
 let juiceLevel = 15;
 let pendingPromo = null;
 let comboCount = 0;
-let theme = (function(){ try { return localStorage.getItem('cjs-theme') || 'emerald'; } catch (e) { return 'emerald'; } })();
+let theme = (function(){ try { const t = localStorage.getItem('cjs-theme'); return t && /^[a-z0-9-]+$/i.test(t) ? t : 'emerald'; } catch (e) { return 'emerald'; } })(); // a stale/garbled value would throw in classList.add and stop the script
 
 let particles = [];
 let shakeAmount = 0;
@@ -3861,8 +3862,13 @@ function updateUI() {
     ml.innerHTML = rows || '<div class="ml-empty">No moves yet — White to play.</div>';
     mlCache.n = plies.length;
     const cur = ml.querySelector('.ml-cur');
-    if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) { ml.scrollTop = ml.scrollHeight; } }
-    else ml.scrollTop = ml.scrollHeight;
+    // Scroll only the list itself. scrollIntoView() also scrolls the PAGE, and on a phone the list sits
+    // below the board, so every move dragged the page down and hid the opponent's back rank.
+    if (cur) {
+      const cr = cur.getBoundingClientRect(), lr = ml.getBoundingClientRect();
+      if (cr.bottom > lr.bottom) ml.scrollTop += cr.bottom - lr.bottom;
+      else if (cr.top < lr.top) ml.scrollTop -= lr.top - cr.top;
+    } else ml.scrollTop = ml.scrollHeight;
   }
   syncMoveNav();
   updateSetupHint();
@@ -4195,13 +4201,27 @@ function undo() {
   closeReview();
   endPreview();
   clearPremoveTimer();
-  // snapshot before popping: the history array is mutated in place by pop()
-  redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
-  if (redoStack.length > 30) redoStack.shift();
-  game = game.moveHistory.pop();
+  const popPly = save => {
+    // snapshot before popping: the history array is mutated in place by pop()
+    if (save) {
+      redoStack.push(Object.assign({}, game, { moveHistory: game.moveHistory.slice() }));
+      if (redoStack.length > 30) redoStack.shift();
+    }
+    // The popped position is a stored history entry, and a snapshot already saved for Redo points at that same
+    // object. Make the live game a copy, so popping further back never edits the history Redo will bring back.
+    const prev = game.moveHistory.pop();
+    game = Object.assign({}, prev, { moveHistory: prev.moveHistory.slice() });
+    comboCount = Math.max(0, comboCount - 1);
+  };
+  popPly(true);
+  // Against the bot, Undo means "take back MY last move". If the single pop above only removed the
+  // bot's reply, it is the bot's turn again and it would just replay that reply, so Undo would look
+  // dead and a blunder could never be retracted. Take my own move back too. The pair is one takeback, so it
+  // is ONE Redo entry (the position before the pair): Redo then brings back my move and the bot's reply exactly,
+  // instead of restoring only my move and having the bot move again, which would wipe the rest of Redo.
+  if (botEnabled && !game.gameOver && game.turn === botColor && game.moveHistory.length > 0) popPly(false);
   selectedSquare = -1; legalMoves = []; castleSelect = false; hintArrow = null;
   pendingPromo = null; hidePromoUI();
-  comboCount = Math.max(0, comboCount - 1);
   if (clockEnabled) clockStart();
   if (window.ChessMemes) window.ChessMemes.fire('undo');
   syncResultDialog();
@@ -6050,6 +6070,33 @@ window.__chessTest = function (caseId) {
       clockEnabled = false; clockStop(); CLOCK_START = 180;
       document.body.classList.remove('cc-clocks');
       fresh();
+    },
+    botundo: function () {
+      // Against the bot, Undo takes back my move AND its reply as ONE step, so Redo must bring both back exactly,
+      // without the bot moving again (which would wipe the rest of Redo). Moves are played by hand: no bot timers.
+      fresh();
+      play(['e2e4', 'e7e5']);
+      botEnabled = true; botColor = CL.BLACK; botThinking = false; clearBotTimers();
+      const before = sig(), plies = collectPlies().length;
+      undo();
+      add('undo against the bot takes back my move and its reply', collectPlies().length === 0 && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      add('the paired takeback is a single redo step', redoStack.length === 1, redoStack.length + ' states');
+      redo();
+      add('redo brings back both plies exactly', sig() === before && collectPlies().length === plies && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      add('redo does not make the bot move again', botTimer === null && botThinkTimeout === null && !botThinking, 'bot idle');
+      // a longer game: two undos, two redos, then undo again. The history must still be whole.
+      botEnabled = false; play(['g1f3', 'b8c6']); botEnabled = true; clearBotTimers();
+      const four = sig();
+      undo(); undo();
+      add('two undos take back the whole game', collectPlies().length === 0, collectPlies().length + ' plies');
+      add('each takeback is one redo step', redoStack.length === 2, redoStack.length + ' states');
+      redo(); redo();
+      add('two redos bring the whole game back', sig() === four && collectPlies().length === 4, collectPlies().length + ' plies');
+      undo();
+      add('undo still works after redo (history intact)', collectPlies().length === 2 && game.turn === CL.WHITE, collectPlies().length + ' plies');
+      redo();
+      add('and redo again restores the same position', sig() === four, collectPlies().length + ' plies');
+      botEnabled = false; fresh();
     },
     premove: function () {
       fresh();
@@ -8626,7 +8673,7 @@ if (botEnabled && !game.gameOver && game.turn === botColor && bootScreen && boot
   ChessMods.on('move', d => {
     if (!coachStep || !d || d.mover !== 0) return;
     coachStep = 0; tutSeen = true; try { localStorage.setItem('chessArcadeTut', '1'); } catch (e) {}
-    setTimeout(() => { if (tipEl) tipEl.textContent = (botEnabled ? 'The bot answers with Black. ' : '') + 'Checkmate the black king to win. 💡 Hint arrows a good move; ↩ Undo takes one back.'; }, 50);
+    setTimeout(() => { if (tipEl) tipEl.textContent = (botEnabled ? 'The bot answers with Black. ' : '') + 'Checkmate the black king to win. 💡 Hint arrows a good move; ↩ Undo takes your last move back.'; }, 50);
   });
   const rulesGo = document.getElementById('btnRulesGo');
   if (rulesGo) rulesGo.addEventListener('click', () => { toggleHelp(false); });

@@ -2,6 +2,7 @@
 <html lang="en">
 <head><script>function safeAC(){try{var A=window.AudioContext||window.webkitAudioContext;return A?new A():null}catch(e){return null}}</script>
 <meta charset="UTF-8">
+<script>/* storage can be blocked (Safari private / cookies off): fall back to an in-memory store so the game still runs */try{localStorage.getItem('_')}catch(e){try{(function(){var m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}})})()}catch(e2){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Survivor Wave</title>
 <style>
@@ -13,15 +14,29 @@ body{background:#0c1020;display:flex;align-items:center;justify-content:center;f
 canvas{display:block;position:absolute;inset:0}
 .back{position:fixed;top:10px;left:12px;color:rgba(255,255,255,.9);text-decoration:none;font-size:15px;font-weight:800;z-index:20;text-shadow:0 2px 4px rgba(0,0,0,.8)}
 .mute{position:fixed;top:8px;right:12px;z-index:20;width:42px;height:42px;border:none;border-radius:12px;background:rgba(10,14,30,.55);border:2px solid rgba(255,255,255,.18);color:#fff;font-size:18px;cursor:pointer}
-.dashBtn{position:fixed;right:20px;bottom:30px;z-index:20;width:68px;height:68px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:radial-gradient(circle at 32% 28%,#67e8f9,#0e7490);color:#fff;font-size:27px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.dashBtn{position:fixed;right:20px;bottom:30px;z-index:9;width:68px;height:68px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:radial-gradient(circle at 32% 28%,#67e8f9,#0e7490);color:#fff;font-size:27px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 @media(pointer:coarse){.dashBtn{display:flex}}
 .dashBtn:active{transform:scale(.9)}
-.ultBtn{position:fixed;right:26px;bottom:112px;z-index:20;width:60px;height:60px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:radial-gradient(circle at 32% 28%,#e9a3ff,#7c3aed);color:#fff;font-size:23px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.ultBtn{position:fixed;right:26px;bottom:112px;z-index:9;width:60px;height:60px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:radial-gradient(circle at 32% 28%,#e9a3ff,#7c3aed);color:#fff;font-size:23px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 @media(pointer:coarse){.ultBtn{display:flex}}
 .ultBtn:active{transform:scale(.9)}
 .ultBtn.full{animation:ultPulse .8s infinite alternate}
 @keyframes ultPulse{from{box-shadow:0 0 8px rgba(233,163,255,.5)}to{box-shadow:0 0 26px rgba(233,163,255,1)}}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(760px 560px at 50% 30%,rgba(59,130,246,.22),rgba(8,10,22,.92));backdrop-filter:blur(7px);z-index:10;text-align:center;padding:20px}
+.ov{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;justify-content:flex-start}
+.ov::before{content:"";flex:0 0 0;margin:auto 0 -14px}
+.ov::after{content:"";flex:0 0 0;margin:-14px 0 auto}
+/* Phone title screen: the intro, hero picker and daily row make the page ~2.4 screens tall, so FIGHT was off-screen (looked frozen).
+   Desktop is unchanged (.actionSub is display:contents); on touch screens FIGHT pins to the bottom edge and the keyboard-only hints go. */
+.actionRow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.actionSub{display:contents}
+@media(pointer:coarse){
+  .actionRow{display:contents}
+  .actionSub{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  #start #playBtn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+  #start .keys b:not(:nth-child(2)){display:none}
+}
+#start{padding-top:58px}   /* clear the fixed Hub link and the settings / sound buttons when the screen is scrolled to the top */
 .ov h1{font-family:'Luckiest Guy',cursive;font-size:clamp(40px,10vw,68px);font-weight:400;color:#ffd23f;letter-spacing:1px;line-height:.95;-webkit-text-stroke:2px #4a2d02;text-shadow:0 4px 0 #7c4a03,0 10px 24px rgba(0,0,0,.6)}
 .ov h1 span{color:#7ef29a;-webkit-text-stroke:2px #14532d;text-shadow:0 4px 0 #166534,0 10px 24px rgba(0,0,0,.6)}
 .ov .sub{color:#c7d2e4;font-size:15.5px;line-height:1.6;max-width:470px;font-weight:600}
@@ -220,12 +235,14 @@ background-repeat:no-repeat}
   </div>
   <div class="heroRow" id="heroRow"></div>
   <div class="goldChip"><i class="coin"></i> <span id="goldDisp">0</span></div>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+  <div class="actionRow">
     <button class="btn" id="playBtn">▶ FIGHT</button>
+    <div class="actionSub">
     <button class="btn green" id="chaptersBtn" style="font-size:17px;padding:14px 30px 11px">🗺 CHAPTERS</button>
     <button class="btn green" id="shopBtn" style="font-size:17px;padding:14px 30px 11px">🛒 ARMORY</button>
     <button class="btn" id="echoBtn" style="font-size:17px;padding:14px 30px 11px;background:linear-gradient(170deg,#7c3aed,#4c1d95);border-color:#a78bfa">⚡ ENDER'S ECHO</button>
     <button class="btn green" id="dailyBtn" style="font-size:15px;padding:11px 20px 8px">☀ DAILY</button>
+    </div>
   </div>
 </div>
 
@@ -409,16 +426,6 @@ function tintPart(key,color){
     hero_scout2:'assets/survivor/hero_scout2.png',
     hero_medic:'assets/survivor/hero_medic.png',
     hero_engi:'assets/survivor/hero_engi.png',
-    zombie:'assets/survivor/zombie.png',
-    zombie2:'assets/survivor/zombie2.png',
-    fast:'assets/survivor/fast.png',
-    fast2:'assets/survivor/fast2.png',
-    tank:'assets/survivor/tank.png',
-    tank2:'assets/survivor/tank2.png',
-    spitter:'assets/survivor/spitter.png',
-    spitter2:'assets/survivor/spitter2.png',
-    elite:'assets/survivor/elite.png',
-    elite2:'assets/survivor/elite2.png',
     grass:'assets/survivor/grass.png',
   };
   for(const k in defs){
@@ -502,15 +509,6 @@ function colorA(hex,a){
   const n=parseInt(hex.slice(1),16);
   return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;
 }
-function sprFor(e){
-  if(e.isBoss)return e.kind==='devourer'?'tank':'zombie';
-  if(e.isElite)return 'elite';
-  if(e.type==='fast')return 'fast';
-  if(e.type==='tank')return 'tank';
-  if(e.type==='spitter')return 'spitter';
-  return 'zombie';
-}
-
 /* ============================== META / HEROES ============================== */
 const HEROES={
   survivor:{name:'Survivor',img:'hero',weapon:'kunai',desc:'Balanced gunslinger.<br>Starts: Kunai',ult:{name:'BARRAGE',icon:'💫'}},
@@ -535,7 +533,7 @@ const META={
   sanguine:{name:'Sanguine Charm',icon:'🩸',desc:'Heal +0.3 HP per kill per level',max:5,cost:l=>Math.floor(75*Math.pow(2.5,l))},
 };
 let metaLv={};
-try{metaLv=JSON.parse(localStorage.getItem('survivorMeta'))||{};for(const k in metaLv){if(typeof metaLv[k]!=='number'||!isFinite(metaLv[k]))delete metaLv[k];}}catch(_){metaLv={};}
+try{metaLv=JSON.parse(localStorage.getItem('survivorMeta'))||{};if(typeof metaLv!=='object'||Array.isArray(metaLv))metaLv={};for(const k in metaLv){if(typeof metaLv[k]!=='number'||!isFinite(metaLv[k]))delete metaLv[k];}}catch(_){metaLv={};}
 /* chapters */
 let sioc={stage:1,stars:{}};
 let echoBest=+localStorage.getItem('survivorEchoBest')||0;let echoMode=false;/* ECHO-PATCH-R1 */let echoDmg=0,echoMst=60;
@@ -555,6 +553,7 @@ const DMODS=[
 ];
 const DMOD=DMODS[dailySeed()%DMODS.length];
 try{sioc=JSON.parse(localStorage.getItem('survivorChapters'))||{};}catch(_){sioc={};}
+if(!sioc||typeof sioc!=='object'||Array.isArray(sioc))sioc={}; // a stale non-object save would throw on the writes below and stop the script
 sioc.stage=sioc.stage||1;
 if(!sioc.stars)sioc.stars={};
 let chapterSel=sioc.stage||1;
@@ -564,9 +563,10 @@ try{gold=+localStorage.getItem('survivorGold')||0;}catch(_){gold=0;}
 /* patrol-daily */
 let siop={last:0};
 try{siop=JSON.parse(localStorage.getItem('siop'))||{last:0};}catch(_){siop={last:0};}
+if(!siop||typeof siop!=='object'||Array.isArray(siop))siop={last:0};
 if(!(typeof siop.last==='number'&&siop.last>0))siop.last=Date.now();
 let siod={signin:'',tile:0,streak:0};
-try{var pdTmp=JSON.parse(localStorage.getItem('survivorDaily'));if(pdTmp)siod=pdTmp;}catch(_){siod={signin:'',tile:0,streak:0};}
+try{var pdTmp=JSON.parse(localStorage.getItem('survivorDaily'));if(pdTmp&&typeof pdTmp==='object'&&!Array.isArray(pdTmp))siod=pdTmp;}catch(_){siod={signin:'',tile:0,streak:0};}
 siod.tile=(typeof siod.tile==='number'&&siod.tile>=0&&siod.tile<=7)?siod.tile:0;
 siod.streak=siod.streak|0;
 let pdPending=0,pdJustClaimed='';
@@ -4892,7 +4892,7 @@ function renderHUD(){
   ctx.fillStyle='#93c5fd';
   if(typeof dailyActive!=='undefined'&&dailyActive&&typeof dailyMod!=='undefined'&&dailyMod)ctx.fillText('☀ '+dailyMod.n,W-16,68);
   else ctx.fillText('POPS '+pops,W-16,68);
-  ctx.textAlign='left';
+  ctx.textAlign='center';
   /* turret selection + mortar pills */
   const td2=TURRETS[selTurret];
   /* UI-PATCH-RB */
@@ -5566,7 +5566,7 @@ renderHeroes();
     list.innerHTML=h;
   }
   function jhUI(){
-    var pb=document.getElementById('playBtn');
+    var pb=document.getElementById('chaptersBtn')||document.getElementById('playBtn');
     if(pb&&pb.parentNode){
       var b=document.createElement('button');
       b.className='btn green';b.id='jhMedalBtn';b.textContent='MEDALS';
@@ -5630,7 +5630,7 @@ renderHeroes();
     list.innerHTML=h;
   }
   function jrUI(){
-    var pb=document.getElementById('playBtn');
+    var pb=document.getElementById('chaptersBtn')||document.getElementById('playBtn');
     if(pb&&pb.parentNode){
       var b=document.createElement('button');
       b.className='btn green';b.id='jrRunBtn';b.textContent='RUN LOG';
