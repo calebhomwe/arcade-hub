@@ -26,6 +26,16 @@ canvas{display:block;position:absolute;inset:0}
 .ov{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;justify-content:flex-start}
 .ov::before{content:"";flex:0 0 0;margin:auto 0 -14px}
 .ov::after{content:"";flex:0 0 0;margin:-14px 0 auto}
+/* Phone title screen: the intro, hero picker and daily row make the page ~2.4 screens tall, so FIGHT was off-screen (looked frozen).
+   Desktop is unchanged (.actionSub is display:contents); on touch screens FIGHT pins to the bottom edge and the keyboard-only hints go. */
+.actionRow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.actionSub{display:contents}
+@media(pointer:coarse){
+  .actionRow{display:contents}
+  .actionSub{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  #start #playBtn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+  #start .keys b:not(:nth-child(2)){display:none}
+}
 #start{padding-top:58px}   /* clear the fixed Hub link and the settings / sound buttons when the screen is scrolled to the top */
 .ov h1{font-family:'Luckiest Guy',cursive;font-size:clamp(40px,10vw,68px);font-weight:400;color:#ffd23f;letter-spacing:1px;line-height:.95;-webkit-text-stroke:2px #4a2d02;text-shadow:0 4px 0 #7c4a03,0 10px 24px rgba(0,0,0,.6)}
 .ov h1 span{color:#7ef29a;-webkit-text-stroke:2px #14532d;text-shadow:0 4px 0 #166534,0 10px 24px rgba(0,0,0,.6)}
@@ -225,12 +235,14 @@ background-repeat:no-repeat}
   </div>
   <div class="heroRow" id="heroRow"></div>
   <div class="goldChip"><i class="coin"></i> <span id="goldDisp">0</span></div>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+  <div class="actionRow">
     <button class="btn" id="playBtn">▶ FIGHT</button>
+    <div class="actionSub">
     <button class="btn green" id="chaptersBtn" style="font-size:17px;padding:14px 30px 11px">🗺 CHAPTERS</button>
     <button class="btn green" id="shopBtn" style="font-size:17px;padding:14px 30px 11px">🛒 ARMORY</button>
     <button class="btn" id="echoBtn" style="font-size:17px;padding:14px 30px 11px;background:linear-gradient(170deg,#7c3aed,#4c1d95);border-color:#a78bfa">⚡ ENDER'S ECHO</button>
     <button class="btn green" id="dailyBtn" style="font-size:15px;padding:11px 20px 8px">☀ DAILY</button>
+    </div>
   </div>
 </div>
 
@@ -5554,7 +5566,7 @@ renderHeroes();
     list.innerHTML=h;
   }
   function jhUI(){
-    var pb=document.getElementById('playBtn');
+    var pb=document.getElementById('chaptersBtn')||document.getElementById('playBtn');
     if(pb&&pb.parentNode){
       var b=document.createElement('button');
       b.className='btn green';b.id='jhMedalBtn';b.textContent='MEDALS';
@@ -5618,7 +5630,7 @@ renderHeroes();
     list.innerHTML=h;
   }
   function jrUI(){
-    var pb=document.getElementById('playBtn');
+    var pb=document.getElementById('chaptersBtn')||document.getElementById('playBtn');
     if(pb&&pb.parentNode){
       var b=document.createElement('button');
       b.className='btn green';b.id='jrRunBtn';b.textContent='RUN LOG';
