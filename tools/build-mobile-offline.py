@@ -28,57 +28,69 @@ def dependencies(entry, whole_folder=True):
     # A flat game entry may delegate to a same-name module/model directory.
     sibling=entry_path.with_suffix('')
     if whole_folder and sibling.is_dir():files.update(directory(sibling))
-    # Document-relative dynamic image/audio helpers in the shared game kits.
-    if entry.startswith('games/') and (ROOT/'games/assets').is_dir():
-        files.update(directory(ROOT/'games/assets'))
-        if (ROOT/'games/audio').is_dir():files.update(directory(ROOT/'games/audio'))
     if (ROOT/'assets/offline-sdk').is_dir():files.update(directory(ROOT/'assets/offline-sdk'))
     if whole_folder and (ROOT/'assets/arcade-sdk.js').is_file():
         files.add('assets/arcade-sdk.js')
         if (ROOT/'assets/sfx').is_dir():files.update(directory(ROOT/'assets/sfx'))
-    queue=list(files);seen=set()
+    queue=list(files);seen=set();texts=[];shared_done=set()
     imports={}
     for body in re.findall(r'<script[^>]*type=[\"\x27]importmap[\"\x27][^>]*>([\s\S]*?)</script>',entry_path.read_text(errors='replace')):
         imports.update(json.loads(body).get('imports',{}))
-    while queue:
-        url=queue.pop()
-        if url in seen:continue
-        seen.add(url);p=physical(url)
-        if not p.is_file():raise FileNotFoundError(str(p.relative_to(ROOT)))
-        if p.suffix.lower() not in TEXT or p.name in {'game-meta.json','offline-catalog.json','offline-games.json'}:continue
-        for common in ['lib3d','games/kit3d']:
-            if url.startswith(common+'/'):
-                for extra in directory(ROOT/common):
-                    if extra not in files:files.add(extra);queue.append(extra)
-        text=p.read_text(errors='replace')
-        text=re.sub(r'/\*[\s\S]*?\*/|<!--[\s\S]*?-->', '', text)
-        text=re.sub(r'(?m)^\s*//.*$', '', text)
-        # These are executable dependencies, so unresolved or remote ones are errors.
-        critical=re.findall(r'<script\b[^>]*\bsrc=["\x27]([^"\x27]+)',text,re.I)
-        critical+=re.findall(r'<link\b(?=[^>]*rel=["\x27]stylesheet["\x27])[^>]*href=["\x27]([^"\x27]+)',text,re.I)
-        critical+=re.findall(r'(?:\bfrom\s*|\bimport\s*\()["\x27]([^"\x27]+)',text)
-        refs=[(v,True) for v in critical]
-        refs += [(m[1],False) for m in re.finditer(r'''["\x27]([^"\x27\n<>]{1,240}\.(?:js|mjs|css|json|webmanifest|png|jpe?g|webp|svg|glb|gltf|bin|wasm|pck|mp3|wav|ogg|woff2?|ttf)(?:\?[^"\x27\s]*)?)["\x27]''',text,re.I)]
-        # JS image URL strings often resolve against the document rather than script.
-        for value,required in refs:
-            if value.startswith(('data:','blob:','#')) or any(c in value for c in ['+','{','}']):continue
-            mapped=False
-            for name in sorted(imports,key=len,reverse=True):
-                if value==name or (name.endswith('/') and value.startswith(name)):
-                    value=imports[name]+value[len(name):];mapped=True;break
-            u=urlsplit(value)
-            if u.scheme or u.netloc:
-                if required:raise ValueError('External critical dependency: '+value)
-                continue
-            if not ('/' in value or '.' in value):continue
-            candidates=[entry_path.parent/unquote(u.path)] if mapped else [p.parent/unquote(u.path),entry_path.parent/unquote(u.path)]
-            candidate=next((f.resolve() for f in candidates if f.is_file() and f.resolve().is_relative_to(ROOT)),None)
-            if candidate is None:
-                if required:raise FileNotFoundError(url+' -> '+value)
-                continue
-            if candidate.name=='offline-manifest.js':continue  # Worker imports persist separately; avoid self-referential hashes.
-            key=candidate.relative_to(ROOT).as_posix()+(('?'+u.query) if u.query else '')
-            if key not in files:files.add(key);queue.append(key)
+    while True:
+        while queue:
+            url=queue.pop()
+            if url in seen:continue
+            seen.add(url);p=physical(url)
+            if not p.is_file():raise FileNotFoundError(str(p.relative_to(ROOT)))
+            if p.suffix.lower() not in TEXT or p.name in {'game-meta.json','offline-catalog.json','offline-games.json'}:continue
+            for common in ['lib3d','games/kit3d']:
+                if url.startswith(common+'/'):
+                    for extra in directory(ROOT/common):
+                        if extra not in files:files.add(extra);queue.append(extra)
+            text=p.read_text(errors='replace')
+            text=re.sub(r'/\*[\s\S]*?\*/|<!--[\s\S]*?-->', '', text)
+            text=re.sub(r'(?m)^\s*//.*$', '', text)
+            texts.append(text)
+            # These are executable dependencies, so unresolved or remote ones are errors.
+            critical=re.findall(r'<script\b[^>]*\bsrc=["\x27]([^"\x27]+)',text,re.I)
+            critical+=re.findall(r'<link\b(?=[^>]*rel=["\x27]stylesheet["\x27])[^>]*href=["\x27]([^"\x27]+)',text,re.I)
+            critical+=re.findall(r'(?:\bfrom\s*|\bimport\s*\()["\x27]([^"\x27]+)',text)
+            refs=[(v,True) for v in critical]
+            refs += [(m[1],False) for m in re.finditer(r'''["\x27]([^"\x27\n<>]{1,240}\.(?:js|mjs|css|json|webmanifest|png|jpe?g|webp|svg|glb|gltf|bin|wasm|pck|mp3|wav|ogg|woff2?|ttf)(?:\?[^"\x27\s]*)?)["\x27]''',text,re.I)]
+            # JS image URL strings often resolve against the document rather than script.
+            for value,required in refs:
+                if value.startswith(('data:','blob:','#')) or any(c in value for c in ['+','{','}']):continue
+                mapped=False
+                for name in sorted(imports,key=len,reverse=True):
+                    if value==name or (name.endswith('/') and value.startswith(name)):
+                        value=imports[name]+value[len(name):];mapped=True;break
+                u=urlsplit(value)
+                if u.scheme or u.netloc:
+                    if required:raise ValueError('External critical dependency: '+value)
+                    continue
+                if not ('/' in value or '.' in value):continue
+                candidates=[entry_path.parent/unquote(u.path)] if mapped else [p.parent/unquote(u.path),entry_path.parent/unquote(u.path)]
+                candidate=next((f.resolve() for f in candidates if f.is_file() and f.resolve().is_relative_to(ROOT)),None)
+                if candidate is None:
+                    if required:raise FileNotFoundError(url+' -> '+value)
+                    continue
+                if candidate.name=='offline-manifest.js':continue  # Worker imports persist separately; avoid self-referential hashes.
+                key=candidate.relative_to(ROOT).as_posix()+(('?'+u.query) if u.query else '')
+                if key not in files:files.add(key);queue.append(key)
+        # Shared kit folders under games/ are loaded by computed paths ('assets/kids/' + name),
+        # which the scan above cannot follow. A folder ships with a game only when that game's
+        # own code names it, so one game's art and audio never ride in another game's package.
+        added=[]
+        if entry.startswith('games/'):
+            for top in ('assets','audio'):
+                base=ROOT/'games'/top
+                for sub in (sorted(d for d in base.iterdir() if d.is_dir()) if base.is_dir() else []):
+                    key=top+'/'+sub.name
+                    if key in shared_done or not any(key+'/' in t for t in texts):continue
+                    shared_done.add(key)
+                    for f in directory(sub):
+                        if f not in files:files.add(f);queue.append(f);added.append(f)
+        if not added:break
     return sorted(files)
 
 assets={}

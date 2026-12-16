@@ -2,8 +2,14 @@
 // Network-first for the page itself so an edit is never masked by the cache (which also keeps the
 // local test suite honest); cache-first for the static assets, which never change under their name.
 const CACHE = 'chess-v2';
+// Chess used to register this worker for the whole games/ folder. There it controlled every
+// other game's page, cached each one as chess.html and served Chess in their place offline.
+// chess.html now registers it for chess pages only. A copy still registered for games/ steps
+// aside: it caches nothing, answers nothing and unregisters itself.
+const BROAD = /\/games\/$/.test(self.registration.scope);
 const CORE = [
   './chess.html',
+  '../assets/offline-sdk/arcade-sdk.js', // the shared arcade SDK the page loads
   './chess.webmanifest',
   './assets/icons/chess-192.png',
   './assets/icons/chess-512.png',
@@ -17,6 +23,7 @@ const CORE = [
 ];
 
 self.addEventListener('install', event => {
+  if (BROAD) { self.skipWaiting(); return; }
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // add individually so one missing file cannot fail the whole install
@@ -26,6 +33,7 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
+  if (BROAD) { event.waitUntil(self.registration.unregister()); return; }
   event.waitUntil((async () => {
     const names = await caches.keys();
     // Every Pages site for this account shares one origin and one Cache Storage, so only
@@ -36,10 +44,14 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (BROAD) return;
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   const isPage = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isPage) {
+    // Only chess.html is ever stored under chess.html.
+    if (!/\/chess\.html$/.test(url.pathname)) return;
     event.respondWith((async () => {
       try {
         const fresh = await fetch(req);

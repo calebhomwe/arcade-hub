@@ -14,6 +14,14 @@ const server=http.createServer((req,res)=>{
  try{if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');const b=fs.readFileSync(file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(b);}catch{res.writeHead(404);res.end('Missing');}
 });
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// Page errors, failed scripts/styles/documents and HTTP errors seen by one page.
+function watch(page){const seen=[];
+ page.on('pageerror',error=>seen.push(error.message));
+ page.on('requestfailed',request=>{if(['script','stylesheet','document'].includes(request.resourceType()))seen.push(request.url()+' '+request.failure()?.errorText);});
+ page.on('response',response=>{if(response.status()>=400)seen.push('HTTP '+response.status()+' '+response.url());});
+ return seen;}
+// The <title> a game's own source file declares, to prove the offline page is that game.
+const titleOf=entry=>{const m=/<title>([\s\S]*?)<\/title>/i.exec(fs.readFileSync(path.join(root,entry),'utf8'));return m?m[1].trim().replace(/&amp;/g,'&'):'';};
 let origin;
 async function suite(engine){
  const browser=await engine.launch({headless:true,...(engine===chromium?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}: {})});
@@ -32,6 +40,17 @@ async function suite(engine){
     await warm.screenshot({path:path.join(output,engine.name()+'-installer.png')});
    }catch(error){await warm.screenshot({path:path.join(output,engine.name()+'-installer-failure.png')}).catch(()=>{});throw error;}
   }
+  if(fs.existsSync(path.join(root,'games/chess-sw.js'))){
+   // A player who opened Chess before this release has its worker registered for all of games/.
+   // Recreate that, then open Chess online: afterwards no worker may claim games/, so every other
+   // game's offline launch below must open that game, not Chess.
+   await warm.evaluate(async()=>{const reg=await navigator.serviceWorker.register('games/chess-sw.js');await new Promise(r=>setTimeout(r,1500));return reg.scope;});
+   const chess=await context.newPage();await chess.goto(origin+'/'+repo+'/games/chess.html',{waitUntil:'load'});await sleep(3000);
+   const scopes=await chess.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).map(r=>r.scope));
+   await chess.close();
+   assert.ok(!scopes.some(s=>/\/games\/$/.test(s)),'a worker still claims all of games/: '+scopes.join(', '));
+   assert.ok(scopes.some(s=>/\/games\/chess$/.test(s)),'Chess did not register its worker for chess pages: '+scopes.join(', '));
+  }
   for(const game of spec.games.filter(g=>!filter||filter.includes(g.id))){
    let page;const errors=[];
    try{
@@ -42,10 +61,11 @@ async function suite(engine){
     },game.id);assert.equal(ready.ready,true,JSON.stringify(ready));
     await warm.evaluate(()=>localStorage.setItem('__offline_save_sentinel','preserved'));
     await warm.close();await context.setOffline(true);page=await context.newPage();
-    page.on('pageerror',error=>errors.push(error.message));
-    page.on('requestfailed',request=>{if(['script','stylesheet','document'].includes(request.resourceType()))errors.push(request.url()+' '+request.failure()?.errorText);});
-    page.on('response',response=>{if(response.status()>=400)errors.push('HTTP '+response.status()+' '+response.url());});
-    await page.goto(origin+'/'+repo+'/'+game.entry+'?offline-regression=1',{waitUntil:'load',timeout:45000});
+    const live=watch(page);
+    const opened=await page.goto(origin+'/'+repo+'/'+game.entry+'?offline-regression=1',{waitUntil:'load',timeout:45000});
+    assert.ok(opened&&opened.ok(),'offline launch returned HTTP '+(opened&&opened.status()));
+    // The page that opened must be this game, not another game's cached page.
+    assert.equal(await page.title(),titleOf(game.entry),'offline launch opened a different page');
     const start=game.start;
     if(start?.startsWith('key:'))await page.keyboard.press(start.slice(4));
     else if(start){const control=page.locator(start).first();await control.waitFor({state:'visible',timeout:15000});await control.tap({force:true});}
@@ -57,10 +77,14 @@ async function suite(engine){
     assert.ok(await page.locator('body').evaluate(el=>el.children.length>0));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'horizontal overflow');
     assert.equal(await page.evaluate(()=>localStorage.getItem('__offline_save_sentinel')),'preserved');
-    assert.deepEqual(errors,[]);
+    errors.push(...live);assert.deepEqual(errors,[]);
     await page.screenshot({path:path.join(output,engine.name()+'-'+game.id+'.png')});
     const snapshot=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);out[k]=localStorage.getItem(k);}return out;});
-    await page.close();page=await context.newPage();await page.goto(origin+'/'+repo+'/'+game.entry,{waitUntil:'load'});
+    await page.close();page=await context.newPage();const reloadErrors=watch(page);
+    const reloaded=await page.goto(origin+'/'+repo+'/'+game.entry,{waitUntil:'load'});
+    assert.ok(reloaded&&reloaded.ok(),'offline reload returned HTTP '+(reloaded&&reloaded.status()));
+    assert.equal(await page.title(),titleOf(game.entry),'offline reload opened a different page');
+    assert.deepEqual(reloadErrors,[]);
     const restored=await page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);out[k]=localStorage.getItem(k);}return out;});
     assert.equal(restored.__offline_save_sentinel,'preserved');
     // Game state may legitimately advance on boot (idle earnings, daily state).

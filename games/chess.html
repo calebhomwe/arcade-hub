@@ -8584,7 +8584,13 @@ loadMeta(); refreshMeta();
 // installable and playable offline; skipped on file:// where service workers cannot run
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('chess-sw.js').catch(() => {});
+    // Scope the worker to chess pages. An older registration for all of games/ took over every
+    // other game's pages, so remove it first.
+    navigator.serviceWorker.getRegistrations().then(regs => Promise.all(regs.filter(r => /\/games\/$/.test(r.scope) &&
+      [r.active, r.waiting, r.installing].some(w => w && /\/chess-sw\.js$/.test(w.scriptURL))).map(r => r.unregister())))
+      .catch(() => {})
+      .then(() => navigator.serviceWorker.register('chess-sw.js', { scope: './chess' }))
+      .catch(() => {});
   });
 }
 // rebuild an interrupted game before the first paint so the start screen can offer Resume
