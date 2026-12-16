@@ -41,15 +41,16 @@ async function suite(engine){
    }catch(error){await warm.screenshot({path:path.join(output,engine.name()+'-installer-failure.png')}).catch(()=>{});throw error;}
   }
   if(fs.existsSync(path.join(root,'games/chess-sw.js'))){
-   // A player who opened Chess before this release has its worker registered for all of games/.
-   // Recreate that, then open Chess online: afterwards no worker may claim games/, so every other
-   // game's offline launch below must open that game, not Chess.
+   // A player who opened Chess before this release has chess-sw.js registered for all of games/.
+   // Recreate that, then open Chess online: afterwards no chess-sw.js registration may remain, so
+   // every game's offline launch below, Chess included, is served by the package worker and must
+   // open that game.
    await warm.evaluate(async()=>{const reg=await navigator.serviceWorker.register('games/chess-sw.js');await new Promise(r=>setTimeout(r,1500));return reg.scope;});
    const chess=await context.newPage();await chess.goto(origin+'/'+repo+'/games/chess.html',{waitUntil:'load'});await sleep(3000);
-   const scopes=await chess.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).map(r=>r.scope));
+   const regs=await chess.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).map(r=>{const w=r.active||r.waiting||r.installing;return r.scope+' '+(w?w.scriptURL:'');}));
    await chess.close();
-   assert.ok(!scopes.some(s=>/\/games\/$/.test(s)),'a worker still claims all of games/: '+scopes.join(', '));
-   assert.ok(scopes.some(s=>/\/games\/chess$/.test(s)),'Chess did not register its worker for chess pages: '+scopes.join(', '));
+   assert.ok(!regs.some(r=>/chess-sw\.js$/.test(r)),'the old Chess worker is still registered: '+regs.join(', '));
+   assert.ok(regs.some(r=>/\/sw\.js$/.test(r)),'the site package worker is gone: '+regs.join(', '));
   }
   for(const game of spec.games.filter(g=>!filter||filter.includes(g.id))){
    let page;const errors=[];
